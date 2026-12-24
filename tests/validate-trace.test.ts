@@ -25,6 +25,39 @@ describe("trace validation script", () => {
     }
   });
 
+  it.each(["null", "false", "0", '""', "[]"])("rejects a non-object manifest (%s)", (input) => {
+    const cwd = makeTraceRoot();
+
+    try {
+      fs.writeFileSync(path.join(cwd, "trace", "manifest.json"), input);
+      const result = runValidator(cwd, ".");
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("manifest.json must contain a JSON object");
+      expect(result.stdout).not.toContain("trace validation: ok");
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["report.md", "report.html"])("reports a directory in place of %s without crashing", (filename) => {
+    const cwd = makeTraceRoot();
+
+    try {
+      const file = path.join(cwd, "trace", filename);
+      fs.renameSync(file, file + ".backup");
+      fs.mkdirSync(file);
+      const result = runValidator(cwd, ".");
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("trace validation: failed");
+      expect(result.stderr).toContain(`invalid artifact ${path.join("trace", filename)} is not a file`);
+      expect(result.stderr).not.toContain("EISDIR");
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   it("prints actionable artifact names when validation fails", () => {
     const cwd = makeTraceRoot();
     fs.rmSync(path.join(cwd, "trace", "stdout.log"));

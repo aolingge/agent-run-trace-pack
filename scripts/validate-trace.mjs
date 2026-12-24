@@ -23,16 +23,24 @@ const manifestFileFields = {
   json: "manifest.json"
 };
 
+const regularFiles = new Set();
 for (const file of requiredFiles) {
   const full = path.join(traceDir, file);
-  if (!fs.existsSync(full)) problems.push(`missing artifact ${path.relative(process.cwd(), full)}`);
-  else if (!fs.statSync(full).isFile()) problems.push(`invalid artifact ${path.relative(process.cwd(), full)} is not a file`);
+  const stat = fs.statSync(full, { throwIfNoEntry: false });
+  if (!stat) problems.push(`missing artifact ${path.relative(process.cwd(), full)}`);
+  else if (!stat.isFile()) problems.push(`invalid artifact ${path.relative(process.cwd(), full)} is not a file`);
+  else regularFiles.add(file);
 }
 
 let manifest;
-if (fs.existsSync(manifestPath)) {
+if (regularFiles.has("manifest.json")) {
   try {
-    manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      problems.push("manifest.json must contain a JSON object");
+    } else {
+      manifest = parsed;
+    }
   } catch (error) {
     problems.push(`manifest.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -53,12 +61,12 @@ if (manifest) {
   }
 }
 
-if (fs.existsSync(path.join(traceDir, "report.md"))) {
+if (regularFiles.has("report.md")) {
   const report = fs.readFileSync(path.join(traceDir, "report.md"), "utf8");
   if (!report.includes("# Agent Run Trace")) problems.push("report.md is missing the Agent Run Trace heading");
 }
 
-if (fs.existsSync(path.join(traceDir, "report.html"))) {
+if (regularFiles.has("report.html")) {
   const html = fs.readFileSync(path.join(traceDir, "report.html"), "utf8");
   if (!html.includes("<title>Agent Run Trace")) problems.push("report.html is missing the trace title");
   if (/<script\b/i.test(html)) problems.push("report.html must not include script tags");
