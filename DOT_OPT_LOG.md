@@ -21,3 +21,7 @@
   - Green after one source change: npm run check passed, including lint, tsc, 32/32 Vitest cases in 8 files and build. npm run smoke reported all 6 artifacts. node scripts/release-dry-run.mjs reported 40 files, and git diff --check passed.
   - Additional integration: launched two independent compiled CLI processes concurrently with the same deterministic timestamp and only synthetic printf-style Node commands. Before the fix one directory survived, losing one output; after it both distinct packs retained first and second outputs, and each passed scripts/validate-trace.mjs and dist/cli.js summarize. Both relative and absolute --out with a nonexistent --cwd now return exit 1 with a working-directory diagnostic without creating the cwd, output directory or wrapped-command marker.
 - Next: review the two isolated fixes; all subprocess tests use synthetic local commands. No real agents or remote services.
+
+## 2026-12-25 — Capture tracked final Git diff
+- Compare tracked working tree with current HEAD for patch and stats, including staged edits; preserve pre-initial-commit fallback and existing redaction. Docs warn about pre-existing changes and review before sharing.
+- 36/36 tests, lint/type/build/smoke/40-file pack; ten synthetic real CLI comparisons exactly matched native Git, untracked source not captured and fictional token redacted. No actual user history or agents.
