@@ -18,6 +18,8 @@ What it does:
 - Captures git state, diff summary, and risk signals.
 - Writes `manifest.json`, `report.md`, and `report.html`.
 
+In a repository with a commit, the diff summary and patch compare the tracked working tree with its current `HEAD`. Staged and unstaged edits are combined into one net diff; this includes newly staged files and can include changes already present before the command. Git status also shows index state. Untracked file contents are not added to the patch. Before the first commit, the comparison remains working tree against index. A trace is not a record of every intermediate edit. Review the local artifacts before sharing: token-pattern redaction cannot remove all sensitive text or binary data.
+
 Use it for local test runs, release preflights, CI reproduction, and synthetic agent-style demos. Do not use it as approval to publish, push, tag, or run commands that need credentials.
 
 ## `summarize`
