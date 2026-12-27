@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Improve HTML report contrast and long-path wrapping, and make preformatted command, evidence and diff regions keyboard accessible.
 - Explain process-start and output-capture failures in CLI summaries and reports without persisting native Error details; preserve child exit codes and flag incomplete output.
 - Add a synthetic CI failure fixture and a manual, pinned artifact-upload recipe; refresh stale maintenance snapshots.
 
