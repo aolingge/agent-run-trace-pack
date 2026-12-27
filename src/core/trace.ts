@@ -11,10 +11,13 @@ import { resolveCommand } from "./shell.js";
 export function runTrace(options: RunOptions): RunResult {
   if (options.command.length === 0) throw new Error("No command provided after --");
 
+  if (!fs.statSync(options.cwd, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error(`Working directory does not exist or is not a directory: ${options.cwd}`);
+  }
+
   const startedAtDate = new Date();
-  const traceId = toTraceId(startedAtDate);
-  const traceDir = path.resolve(options.cwd, options.outDir, traceId);
-  fs.mkdirSync(traceDir, { recursive: true });
+  const traceDir = reserveTraceDirectory(path.resolve(options.cwd, options.outDir), startedAtDate);
+  const traceId = path.basename(traceDir);
 
   const gitBefore = captureGitSnapshot(options.cwd);
   const command = options.command;
@@ -71,6 +74,14 @@ export function runTrace(options: RunOptions): RunResult {
   return { manifest, traceDir };
 }
 
-function toTraceId(date: Date): string {
-  return date.toISOString().replace(/[:.]/g, "-");
+function reserveTraceDirectory(outputRoot: string, date: Date): string {
+  fs.mkdirSync(outputRoot, { recursive: true });
+  const candidate = path.join(outputRoot, date.toISOString().replace(/[:.]/g, "-"));
+  try {
+    fs.mkdirSync(candidate);
+    return candidate;
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+    return fs.mkdtempSync(`${candidate}-`);
+  }
 }
