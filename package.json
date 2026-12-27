@@ -74,7 +74,7 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "@types/node": "^25.6.0",
+    "@types/node": "^26.1.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
