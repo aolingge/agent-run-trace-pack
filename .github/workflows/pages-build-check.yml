@@ -1,0 +1,89 @@
+name: Check Pages build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages-manual.yml'
+      - '.github/workflows/pages-build-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  pages-build-check:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build with Jekyll
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1
+        with:
+          source: ./docs
+          destination: ./docs/_site
+
+      - name: Validate built entry page and project links
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urljoin, urlsplit
+
+          output = Path("docs/_site")
+          site = "https://aolingge.github.io/agent-run-trace-pack/"
+
+          def require_file(relative):
+              path = output / relative
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty generated file: {relative}")
+              return path
+
+          class Entry(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.canonicals = []
+                  self.bases = []
+                  self.links = []
+
+              def handle_starttag(self, tag, pairs):
+                  attrs = dict(pairs)
+                  href = attrs.get("href")
+                  if href is None:
+                      return
+                  if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
+                      self.canonicals.append(href)
+                  elif tag == "base":
+                      self.bases.append(href)
+                  elif tag == "a":
+                      self.links.append(href)
+
+          entry = Entry()
+          entry.feed(require_file("index.html").read_text(encoding="utf-8"))
+          entry.close()
+          if entry.canonicals != [site]:
+              raise SystemExit("Generated index has an incorrect canonical project URL")
+          if len(entry.bases) > 1 or any(urljoin(site, href) != site for href in entry.bases):
+              raise SystemExit("Generated index has an unexpected base URL")
+
+          def require_links(label, names, targets):
+              matching = [href for href in entry.links if urlsplit(href).path.rsplit("/", 1)[-1] in names]
+              if not matching:
+                  raise SystemExit(f"Missing representative link: {label}")
+              allowed = {site + path: path for path in targets}
+              for href in matching:
+                  path = allowed.get(urljoin(site, href))
+                  if path is None:
+                      raise SystemExit(f"Representative link is outside the expected project path: {label}")
+                  require_file(path)
+
+          require_links("report preview", {"report-preview.svg"}, {"assets/report-preview.svg"})
+          require_links("command guide", {"commands.md", "commands.html"}, {"commands.md", "commands.html"})
+          print("Generated index, canonical project URL, report preview and command guide verified")
+          PY
